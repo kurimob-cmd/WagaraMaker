@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wagara Maker — Japanese Pattern Generator</title>
+<meta name="description" content="Create seamless traditional Japanese patterns (wagara) in your browser. Seigaiha, asanoha, shippo and more. Download PNG tiles and wallpapers, copy CSS. Free, no sign-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Kaisei+Tokumin:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Kaisei Tokumin", serif; background: #f4efe4; color: #2b2620; min-height: 100vh; }
+  header { text-align: center; padding: 22px 16px 6px; }
+  h1 { font-family: "Yuji Syuku", serif; font-size: clamp(30px, 6vw, 46px); font-weight: 400; }
+  h1 .jp { color: #b03a2e; }
+  .sub { color: #6b6152; font-size: 14px; margin-top: 4px; }
+  main { display: flex; flex-wrap: wrap; gap: 18px; max-width: 1080px; margin: 16px auto; padding: 0 14px 30px; }
+  .panel { background: #fffdf6; border: 1px solid #ddd2ba; border-radius: 14px; padding: 16px; box-shadow: 0 2px 10px rgba(80,60,20,.08); }
+  .controls { flex: 1 1 340px; min-width: 300px; }
+  .preview { flex: 1 1 380px; min-width: 300px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  h2 { font-size: 15px; letter-spacing: .08em; color: #8a7a5c; margin: 14px 0 8px; text-transform: uppercase; }
+  h2:first-child { margin-top: 0; }
+  .patterns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pat { border: 2px solid #e3d8bf; border-radius: 10px; background: #fff; cursor: pointer; padding: 4px; text-align: center; font-family: inherit; }
+  .pat canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 6px; }
+  .pat span { font-size: 10.5px; display: block; margin-top: 3px; color: #5c5240; line-height: 1.25; }
+  .pat.sel { border-color: #b03a2e; box-shadow: 0 0 0 2px rgba(176,58,46,.25); }
+  .palettes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pal { display: flex; border: 2px solid #e3d8bf; border-radius: 999px; overflow: hidden; cursor: pointer; padding: 0; background: none; }
+  .pal i { width: 22px; height: 22px; display: block; }
+  .pal.sel { border-color: #b03a2e; }
+  .colors { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+  .colors label { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  input[type=color] { width: 38px; height: 30px; border: 1px solid #ccc; border-radius: 6px; padding: 2px; background: #fff; cursor: pointer; }
+  .slider { display: flex; align-items: center; gap: 10px; font-size: 13px; margin-top: 8px; }
+  .slider input { flex: 1; accent-color: #b03a2e; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  button.act { font-family: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1.5px solid #2b2620; background: #2b2620; color: #f4efe4; cursor: pointer; }
+  button.act:hover { background: #b03a2e; border-color: #b03a2e; }
+  button.ghost { background: transparent; color: #2b2620; }
+  button.ghost:hover { color: #fff; }
+  .modes { display: flex; gap: 6px; }
+  .modes button { font-family: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid #cbbd9c; background: #fff; cursor: pointer; }
+  .modes button.sel { background: #2b2620; color: #f4efe4; border-color: #2b2620; }
+  #stage { width: min(100%, 520px); aspect-ratio: 1; border-radius: 12px; border: 1px solid #ddd2ba; background: #fff; }
+  .name { font-family: "Yuji Syuku", serif; font-size: 24px; }
+  .meaning { color: #6b6152; font-size: 13.5px; text-align: center; max-width: 460px; line-height: 1.5; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); background: #2b2620; color: #f4efe4; padding: 10px 20px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: .25s; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  footer { text-align: center; color: #8a7a5c; font-size: 12.5px; padding: 0 16px 26px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="jp">和柄</span> Wagara Maker</h1>
+  <div class="sub">Seamless traditional Japanese patterns — design, download, use anywhere. Free, in your browser.</div>
+</header>
+<main>
+  <section class="panel controls">
+    <h2>Pattern</h2>
+    <div class="patterns" id="patterns"></div>
+    <h2>Palette</h2>
+    <div class="palettes" id="palettes"></div>
+    <div class="colors">
+      <label>Background <input type="color" id="cBg"></label>
+      <label>Pattern <input type="color" id="cFg"></label>
+      <label>Accent <input type="color" id="cAc"></label>
+    </div>
+    <h2>Size &amp; line</h2>
+    <div class="slider"><span>Motif size</span><input type="range" id="scale" min="26" max="130" value="80"></div>
+    <div class="slider"><span>Line weight</span><input type="range" id="line" min="1" max="12" value="4"></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="act ghost" id="random">🎲 Randomize</button>
+      <button class="act ghost" id="invert">⇄ Invert colors</button>
+    </div>
+    <h2>Export</h2>
+    <div class="btns">
+      <button class="act" id="dlTile">⬇ Seamless tile PNG</button>
+      <button class="act" id="dlWall">⬇ Phone wallpaper</button>
+      <button class="act ghost" id="copyCss">Copy CSS</button>
+      <button class="act ghost" id="copyLink">Copy share link</button>
+    </div>
+  </section>
+  <section class="panel preview">
+    <div class="modes" id="modes">
+      <button data-mode="flat" class="sel">Pattern</button>
+      <button data-mode="phone">Phone</button>
+      <button data-mode="tote">Tote bag</button>
+    </div>
+    <canvas id="stage" width="780" height="780"></canvas>
+    <div class="name" id="patName"></div>
+    <div class="meaning" id="patMeaning"></div>
+  </section>
+</main>
+<footer>Patterns are drawn with code — every tile repeats seamlessly.<br>Free for personal and commercial use. No sign-up, nothing leaves your browser.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const SQ3 = Math.sqrt(3);
+// period: [x, y] in units of u — the pattern repeats every period
+const PATTERNS = [
+ { id:"seigaiha", name:"Seigaiha", jp:"青海波", period:[1,1], meaning:"Overlapping waves — a wish for calm seas and everlasting happiness." },
+ { id:"asanoha", name:"Asanoha", jp:"麻の葉", period:[1,SQ3], meaning:"Hemp leaves — fast, straight growth; a charm for children's health." },
+ { id:"shippo", name:"Shippō", jp:"七宝", period:[1,1], meaning:"Seven treasures — interlocking circles of harmony and good fortune." },
+ { id:"ichimatsu", name:"Ichimatsu", jp:"市松", period:[2,2], meaning:"Checkerboard — prosperity without end, named after a kabuki actor." },
+ { id:"uroko", name:"Uroko", jp:"鱗", period:[2,1], meaning:"Fish scales — protection, said to ward off evil." },
+ { id:"kikkou", name:"Kikkō", jp:"亀甲", period:[3,SQ3], meaning:"Tortoise shell hexagons — longevity, from the thousand-year tortoise." },
+ { id:"hishi", name:"Hishi", jp:"菱", period:[1,1], meaning:"Water-chestnut diamonds — fertility and abundance." },
+ { id:"kagome", name:"Kagome", jp:"籠目", period:[1,SQ3], meaning:"Woven bamboo basket — a protective lattice against evil spirits." },
+ { id:"samekomon", name:"Samekomon", jp:"鮫小紋", period:[1,1], meaning:"Shark-skin dots — tiny dots in arcs, a classic Edo komon." },
+ { id:"sakura", name:"Sakura", jp:"桜", period:[2,2], meaning:"Cherry blossoms — beauty in impermanence." },
+ { id:"yagasuri", name:"Yagasuri", jp:"矢絣", period:[1,2], meaning:"Arrow feathers — flying straight, never returning; for new beginnings." },
+ { id:"tatewaku", name:"Tatewaku", jp:"立涌", period:[2,2], meaning:"Rising steam — wavy columns of vapour, a symbol of rising fortune." },
+];
+const PALETTES = [
+ ["#1d3557","#f4efe4","#e63946"], // indigo / washi / shu
+ ["#f4efe4","#1d3557","#b03a2e"],
+ ["#22301f","#d9e4c5","#c9a227"], // matcha
+ ["#fdf0ec","#e58aa5","#b03a2e"], // sakura
+ ["#141414","#d4af37","#f4efe4"], // sumi gold
+ ["#7a1f1f","#f2e3c6","#2b2620"], // aka
+ ["#e8f1f2","#2a7f8f","#e9c46a"], // sea
+ ["#2b2620","#f4efe4","#8a7a5c"], // sumi washi
+ ["#efe6f7","#7b5ea7","#e58aa5"], // fuji purple
+ ["#fff8e7","#e07a3f","#5c7a3f"], // autumn
+];
+let S = { pat:"seigaiha", bg:"#1d3557", fg:"#f4efe4", ac:"#e63946", scale:80, line:4, mode:"flat" };
+
+function drawPattern(ctx, w, h, s, yScale) {
+  const u = s.scale, lw = s.line;
+  ctx.save();
+  ctx.fillStyle = s.bg; ctx.fillRect(0,0,w,h);
+  if (yScale && yScale !== 1) ctx.scale(1, yScale);
+  const H = h / (yScale || 1);
+  ctx.strokeStyle = s.fg; ctx.fillStyle = s.fg; ctx.lineWidth = lw; ctx.lineCap = "round";
+  const X0 = -2*u, X1 = w + 2*u, Y0 = -2*u, Y1 = H + 2*u;
+  const circle = (x,y,r,fill) => { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); fill ? ctx.fill() : ctx.stroke(); };
+  switch (s.pat) {
+    case "seigaiha": {
+      let row = 0;
+      for (let y = -u; y < H + u; y += u/4, row++)
+        for (let x = X0 + (row%2)*u/2; x < X1; x += u) {
+          ctx.fillStyle = s.bg;
+          ctx.beginPath(); ctx.arc(x, y, u*.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+          [u*.5, u*.375, u*.25, u*.125].forEach((rad, i) => {
+            ctx.strokeStyle = i === 3 ? s.ac : s.fg;
+            ctx.beginPath(); ctx.arc(x, y, rad, Math.PI, 0); ctx.stroke();
+          });
+        }
+      ctx.strokeStyle = s.fg; ctx.fillStyle = s.fg;
+      break; }
+    case "shippo": {
+      let row = 0;
+      for (let y = Y0; y < Y1; y += u/2, row++)
+        for (let x = X0 + (row%2)*u/2; x < X1; x += u) circle(x, y, u/2);
+      break; }
+    case "ichimatsu": {
+      let r = 0;
+      for (let y = -2*u; y < Y1; y += u, r++) {
+        let c = 0;
+        for (let x = -2*u; x < X1; x += u, c++)
+          if ((r+c) % 2 === 0) { ctx.fillStyle = s.fg; ctx.fillRect(x,y,u,u); }
+      }
+      break; }
+    case "uroko": {
+      const th = u/2; let r = 0;
+      for (let y = -2*u; y < Y1; y += th, r++)
+        for (let x = -2*u; x < X1; x += u) {
+          const up = (r % 2 === 0);
+          ctx.fillStyle = ((Math.round(x/u) + r) % 2 === 0) ? s.fg : s.ac;
+          ctx.beginPath();
+          if (up) { ctx.moveTo(x, y+th); ctx.lineTo(x+u/2, y); ctx.lineTo(x+u, y+th); }
+          else { ctx.moveTo(x, y); ctx.lineTo(x+u, y); ctx.lineTo(x+u/2, y+th); }
+          ctx.closePath(); ctx.fill();
+        }
+      break; }
+    case "hishi": {
+      let r = 0;
+      for (let y = Y0; y < Y1; y += u/2, r++)
+        for (let x = X0 + (r%2)*u/2; x < X1; x += u) {
+          ctx.fillStyle = s.fg;
+          ctx.beginPath();
+          ctx.moveTo(x, y-u/2); ctx.lineTo(x+u/2, y); ctx.lineTo(x, y+u/2); ctx.lineTo(x-u/2, y);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = s.ac; circle(x, y, Math.max(2, u*.07), true);
+        }
+      break; }
+    case "samekomon": {
+      const d = u/6; let r = 0;
+      for (let y = Y0; y < Y1; y += d, r++)
+        for (let x = X0 + (r%2)*d/2; x < X1; x += d) circle(x, y, Math.max(1.2, lw*.55), true);
+      break; }
+    case "yagasuri": {
+      let c = 0;
+      for (let x = -2*u; x < X1; x += u/2, c++) {
+        ctx.fillStyle = (c % 2 === 0) ? s.fg : s.ac;
+        ctx.beginPath();
+        for (let y = -2*u; y < Y1 + u; y += u) {
+          const dir = (Math.round(y/u) % 2 === 0) ? 1 : -1;
+          ctx.lineTo(x + dir*u/4, y);
+        }
+        for (let y = Y1 + u; y >= -2*u; y -= u) {
+          const dir = (Math.round(y/u) % 2 === 0) ? 1 : -1;
+          ctx.lineTo(x + u/2 + dir*u/4, y);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      break; }
+    case "tatewaku": {
+      let c = 0;
+      for (let x = -2*u; x < X1; x += u, c++) {
+        ctx.strokeStyle = (c % 2 === 0) ? s.fg : s.ac;
+        ctx.lineWidth = u*.42;
+        ctx.beginPath();
+        for (let y = -2*u; y <= Y1 + u; y += 6)
+          ctx.lineTo(x + Math.sin(y / u * Math.PI) * u*.28, y);
+        ctx.stroke();
+      }
+      ctx.lineWidth = lw;
+      break; }
+    case "sakura": {
+      const flower = (cx, cy, r, col) => {
+        ctx.fillStyle = col;
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI/2 + i * Math.PI*2/5;
+          ctx.beginPath();
+          ctx.ellipse(cx + Math.cos(a)*r*.62, cy + Math.sin(a)*r*.62, r*.55, r*.38, a, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.fillStyle = s.bg; circle(cx, cy, r*.2, true);
+      };
+      let r = 0;
+      for (let y = -2*u; y < Y1; y += u, r++)
+        for (let x = -2*u + (r%2)*u; x < X1; x += 2*u) {
+          flower(x, y, u*.52, s.fg);
+          flower(x + u, y, u*.3, s.ac);
+        }
+      break; }
+    case "kikkou": {
+      const hex = (cx, cy, r) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI/3 * i;
+          const px = cx + Math.cos(a)*r, py = cy + Math.sin(a)*r;
+          i ? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+        }
+        ctx.closePath(); ctx.stroke();
+      };
+      let col = 0;
+      for (let x = -2*u; x < X1; x += u*1.5, col++)
+        for (let y = -2*u + (col%2)*u*SQ3/2; y < Y1; y += u*SQ3) {
+          hex(x, y, u);
+          ctx.strokeStyle = s.ac; hex(x, y, u*.62); ctx.strokeStyle = s.fg;
+        }
+      break; }
+    case "kagome": case "asanoha": {
+      // triangular lattice lines in 3 directions
+      const dirs = [[1,0],[.5,SQ3/2],[-.5,SQ3/2]];
+      const spacing = u * SQ3/2;
+      const offsets = s.pat === "kagome" ? [0, spacing/3] : [0];
+      for (const [dx,dy] of dirs) {
+        const nx = -dy, ny = dx;
+        for (let k = -Math.ceil((w+H)/spacing)-2; k*spacing < w+H+spacing*2; k++)
+          for (const off of offsets) {
+            const ox = nx*(k*spacing+off), oy = ny*(k*spacing+off);
+            ctx.beginPath();
+            ctx.moveTo(ox - dx*(w+H), oy - dy*(w+H));
+            ctx.lineTo(ox + dx*(w+H), oy + dy*(w+H));
+            ctx.stroke();
+          }
+      }
+      if (s.pat === "asanoha") {
+        // star spokes inside each triangle cell: dots at lattice points + inner triangles
+        ctx.strokeStyle = s.ac;
+        let r = 0;
+        for (let y = -2*u; y < Y1; y += u*SQ3/2, r++)
+          for (let x = -2*u + (r%2)*u/2; x < X1; x += u) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - u*.29); ctx.lineTo(x + u*.25, y + u*.145); ctx.lineTo(x - u*.25, y + u*.145);
+            ctx.closePath(); ctx.stroke();
+          }
+      }
+      break; }
+  }
+  ctx.restore();
+}
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), sctx = stage.getContext("2d");
+
+function render() {
+  const W = stage.width, H = stage.height;
+  if (S.mode === "flat") {
+    drawPattern(sctx, W, H, S);
+  } else if (S.mode === "phone") {
+    sctx.fillStyle = "#e9e0cb"; sctx.fillRect(0,0,W,H);
+    const pw = W*.42, ph = H*.88, px = (W-pw)/2, py = (H-ph)/2;
+    sctx.save();
+    sctx.beginPath(); sctx.roundRect(px, py, pw, ph, 44); sctx.clip();
+    sctx.translate(px, py);
+    drawPattern(sctx, pw, ph, {...S, scale: S.scale*.62});
+    sctx.restore();
+    sctx.strokeStyle = "#2b2620"; sctx.lineWidth = 7;
+    sctx.beginPath(); sctx.roundRect(px, py, pw, ph, 44); sctx.stroke();
+    sctx.fillStyle = "#2b2620";
+    sctx.beginPath(); sctx.roundRect(W/2-42, py+14, 84, 20, 10); sctx.fill();
+  } else { // tote
+    sctx.fillStyle = "#e9e0cb"; sctx.fillRect(0,0,W,H);
+    const bw = W*.62, bh = H*.66, bx = (W-bw)/2, by = H*.24;
+    sctx.strokeStyle = "#8a7a5c"; sctx.lineWidth = 13;
+    for (const fx of [.3,.7]) {
+      sctx.beginPath();
+      sctx.moveTo(bx + bw*fx - 34, by + 6);
+      sctx.quadraticCurveTo(bx + bw*fx, by - H*.2, bx + bw*fx + 34, by + 6);
+      sctx.stroke();
+    }
+    sctx.save();
+    sctx.beginPath(); sctx.roundRect(bx, by, bw, bh, 10); sctx.clip();
+    sctx.translate(bx, by);
+    drawPattern(sctx, bw, bh, {...S, scale: S.scale*.8});
+    sctx.restore();
+    sctx.strokeStyle = "rgba(43,38,32,.35)"; sctx.lineWidth = 3;
+    sctx.beginPath(); sctx.roundRect(bx, by, bw, bh, 10); sctx.stroke();
+  }
+  const p = PATTERNS.find(p => p.id === S.pat);
+  $("patName").textContent = p.jp + "  " + p.name;
+  $("patMeaning").textContent = p.meaning;
+  document.querySelectorAll(".pat").forEach(el => el.classList.toggle("sel", el.dataset.id === S.pat));
+  $("cBg").value = S.bg; $("cFg").value = S.fg; $("cAc").value = S.ac;
+  $("scale").value = S.scale; $("line").value = S.line;
+  history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(
+    {p:S.pat, b:S.bg, f:S.fg, a:S.ac, s:S.scale, l:S.line})));
+}
+
+function buildControls() {
+  const wrap = $("patterns");
+  for (const p of PATTERNS) {
+    const btn = document.createElement("button");
+    btn.className = "pat"; btn.dataset.id = p.id;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 96;
+    drawPattern(cv.getContext("2d"), 96, 96,
+      { pat:p.id, bg:"#1d3557", fg:"#f4efe4", ac:"#e63946", scale:30, line:2.4 });
+    const label = document.createElement("span");
+    label.textContent = p.jp + " " + p.name;
+    btn.append(cv, label);
+    btn.onclick = () => { S.pat = p.id; render(); };
+    wrap.append(btn);
+  }
+  const pw = $("palettes");
+  PALETTES.forEach(([bg,fg,ac]) => {
+    const btn = document.createElement("button");
+    btn.className = "pal"; btn.title = "palette";
+    btn.innerHTML = `<i style="background:${bg}"></i><i style="background:${fg}"></i><i style="background:${ac}"></i>`;
+    btn.onclick = () => { S.bg = bg; S.fg = fg; S.ac = ac; render(); };
+    pw.append(btn);
+  });
+  $("cBg").oninput = e => { S.bg = e.target.value; render(); };
+  $("cFg").oninput = e => { S.fg = e.target.value; render(); };
+  $("cAc").oninput = e => { S.ac = e.target.value; render(); };
+  $("scale").oninput = e => { S.scale = +e.target.value; render(); };
+  $("line").oninput = e => { S.line = +e.target.value; render(); };
+  $("invert").onclick = () => { [S.bg, S.fg] = [S.fg, S.bg]; render(); };
+  $("random").onclick = () => {
+    S.pat = PATTERNS[Math.floor(Math.random()*PATTERNS.length)].id;
+    const [bg,fg,ac] = PALETTES[Math.floor(Math.random()*PALETTES.length)];
+    S.bg = bg; S.fg = fg; S.ac = ac;
+    S.scale = 40 + Math.floor(Math.random()*60);
+    render();
+  };
+  $("modes").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    S.mode = b.dataset.mode;
+    document.querySelectorAll("#modes button").forEach(x => x.classList.toggle("sel", x === b));
+    render();
+  });
+  $("dlTile").onclick = () => {
+    const p = PATTERNS.find(p => p.id === S.pat);
+    const reps = Math.max(1, Math.round(1024 / (p.period[0] * S.scale)));
+    const W = Math.round(reps * p.period[0] * S.scale);
+    const u = W / (reps * p.period[0]);
+    const H = Math.round(reps * p.period[1] * u);
+    const yScale = H / (reps * p.period[1] * u);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    drawPattern(cv.getContext("2d"), W, H, {...S, scale:u}, yScale);
+    download(cv, `wagara-${S.pat}-tile.png`);
+    toast("Seamless tile saved (" + W + "×" + H + ")");
+  };
+  $("dlWall").onclick = () => {
+    const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1920;
+    drawPattern(cv.getContext("2d"), 1080, 1920, {...S, scale: S.scale*1.5, line: S.line*1.5});
+    download(cv, `wagara-${S.pat}-wallpaper.png`);
+    toast("Wallpaper saved (1080×1920)");
+  };
+  $("copyCss").onclick = () => {
+    const p = PATTERNS.find(p => p.id === S.pat);
+    const W = Math.round(p.period[0] * S.scale), u = W / p.period[0];
+    const H = Math.round(p.period[1] * u), yScale = H / (p.period[1] * u);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    drawPattern(cv.getContext("2d"), W, H, {...S, scale:u}, yScale);
+    const css = `background-color: ${S.bg};\nbackground-image: url("${cv.toDataURL("image/png")}");\nbackground-repeat: repeat;`;
+    navigator.clipboard.writeText(css).then(() => toast("CSS copied — paste it anywhere"));
+  };
+  $("copyLink").onclick = () =>
+    navigator.clipboard.writeText(location.href).then(() => toast("Share link copied"));
+}
+function download(cv, name) {
+  const a = document.createElement("a");
+  a.href = cv.toDataURL("image/png"); a.download = name; a.click();
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+try {
+  if (location.hash.length > 1) {
+    const d = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+    if (PATTERNS.some(p => p.id === d.p)) S.pat = d.p;
+    for (const [k, key] of [["b","bg"],["f","fg"],["a","ac"]])
+      if (/^#[0-9a-f]{6}$/i.test(d[k] || "")) S[key] = d[k];
+    if (d.s) S.scale = Math.min(130, Math.max(26, d.s));
+    if (d.l) S.line = Math.min(12, Math.max(1, d.l));
+  }
+} catch (e) {}
+buildControls();
+render();
+</script>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script>
+</body>
+</html>
