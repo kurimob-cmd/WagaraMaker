@@ -406,8 +406,10 @@ function buildControls() {
     const css = `background-color: ${S.bg};\nbackground-image: url("${cv.toDataURL("image/png")}");\nbackground-repeat: repeat;`;
     navigator.clipboard.writeText(css).then(() => toast("CSS copied — paste it anywhere"));
   };
-  $("copyLink").onclick = () =>
-    navigator.clipboard.writeText(location.href).then(() => toast("Share link copied"));
+  const SHARE_BASE=/(^|\.)itch\.(io|zone)$/.test(location.hostname)?"https://kurimob-cmd.github.io/WagaraMaker/":location.origin+location.pathname;/* itch iframe: share links point to GitHub Pages */
+function shareHref(){return SHARE_BASE+location.hash;}
+$("copyLink").onclick = () =>
+    navigator.clipboard.writeText(shareHref()).then(() => toast("Share link copied"));
 }
 function download(cv, name) {
   const a = document.createElement("a");
